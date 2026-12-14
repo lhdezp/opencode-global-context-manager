@@ -8,12 +8,15 @@
   },
   "files": [
     "src",
-    "README.md"
+    "README.md",
+    "README.es.md",
+    "LICENSE"
   ],
   "scripts": {
     "check": "tsc --noEmit",
     "test": "bun test",
-    "test:watch": "bun test --watch"
+    "test:watch": "bun test --watch",
+    "prepublishOnly": "pnpm run check && pnpm test"
   },
   "keywords": [
     "opencode",
@@ -22,21 +25,26 @@
     "memory",
     "sqlite"
   ],
+  "author": "lhdezp",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lhdezp/opencode-global-context-manager.git"
+  },
+  "homepage": "https://github.com/lhdezp/opencode-global-context-manager#readme",
+  "bugs": {
+    "url": "https://github.com/lhdezp/opencode-global-context-manager/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
-    "@opencode/plugin": "2.4.3"
+    "@opencode/plugin": "latest"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
     "bun": "^1.4.5",
     "typescript": "^5.9.3"
-  },
-  "devEngines": {
-    "packageManager": {
-      "name": "pnpm",
-      "version": "12.29.0",
-      "onFail": "download"
-    }
   },
   "packageManager": "pnpm@12.29.0"
 }

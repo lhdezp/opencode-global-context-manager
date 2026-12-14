@@ -1,110 +1,117 @@
 # opencode-global-contexts
 
-Plugin de OpenCode que guarda **contextos globales** persistentes (resúmenes de sesión y notas
-manuales) en SQLite local y los inyecta solo cuando los pides. Sirve para reutilizar el estado de un
-proyecto entre sesiones sin arrastrar todo el historial y sin gastar tokens de más.
+English | [Español](./README.es.md)
 
-- `/add-context <nombre>` → resume la conversación nueva de esta sesión y la consolida en el contexto.
-- `/add-context <nombre> <texto>` → guarda el texto literal, sin llamar al modelo (coste 0).
-- `/use-context <nombre>` → inyecta el contexto consolidado en la sesión.
-- `/contexts` → lista, inspecciona, describe, manda a la papelera o purga contextos.
-- Herramienta `global_contexts_read` → el modelo puede leer un contexto bajo demanda.
+An OpenCode plugin that stores persistent **global contexts** (session summaries and manual notes)
+in a local SQLite database and injects them only when you ask for them. It lets you carry a
+project's state across sessions without dragging the whole history around and without wasting
+tokens.
 
-## Instalación
+- `/add-context <name>` → summarizes this session's new conversation and consolidates it into the context.
+- `/add-context <name> <text>` → stores the text verbatim, with no model call (zero cost).
+- `/use-context <name>` → injects the consolidated context into the session.
+- `/contexts` → lists, inspects, describes, trashes, or purges contexts.
+- `global_contexts_read` tool → the model can read a context on demand.
+
+## Installation
 
 ```bash
-cd ~/projects/opencode-global-context-manager
-pnpm install
-pnpm test
-pnpm run check
+opencode plugin add opencode-global-contexts@latest
 ```
 
-Añade el plugin a tu configuración global (`~/.config/opencode/opencode.json`). La ruta debe ser
-absoluta y apuntar al directorio del paquete:
+That is all. There is no configuration to edit and no database to create by hand: on load the
+plugin creates the SQLite file at the default path, publishes the index, and registers the commands
+and the tool.
 
-```json
-{
-  "plugins": [
-    {
-      "package": "/home/tu-usuario/projects/opencode-global-context-manager",
-      "options": {}
-    }
-  ]
-}
+`@latest` lets OpenCode keep it updated (it checks on startup and every 24 hours). You can also pin
+a version (`opencode-global-contexts@0.1.0`), or install the bare name, which stays on the version
+it installed.
+
+Check it:
+
+```bash
+opencode plugin list
 ```
 
-Reinicia OpenCode. Al arrancar, el log del servidor muestra:
+On every startup the server log prints:
 
 ```
-[global-contexts] listo · db=/home/…/global-contexts/contexts.db · index=on · tools=on
+[global-contexts] listo · db=…/opencode/global-contexts/contexts.db · index=on · tools=on
 ```
 
-## Comandos
+To disable it without removing it, add `"-global-contexts"` to `plugins`. To remove it entirely:
 
-### `/add-context <nombre>`
+```bash
+opencode plugin remove opencode-global-contexts
+```
 
-Resume **solo los mensajes nuevos** desde la última vez que usaste ese contexto en esa sesión
-(cursor por sesión y contexto) y los fusiona con el resumen anterior (modo `rolling`). Si el
-resumen generado es idéntico al actual, no guarda nada y solo avanza el cursor.
+## Commands
 
-El modelo que resume es el de la sesión; puedes fijar otro con `summarizer`.
+### `/add-context <name>`
 
-### `/add-context <nombre> <texto…>`
+Summarizes **only the new messages** since the last time you used that context in that session
+(cursor per session and per context) and merges them into the previous summary (`rolling` mode). If
+the generated summary is identical to the current one, nothing is stored and only the cursor moves
+forward.
 
-Añade una nota literal. No hay llamada al modelo, así que no cuesta tokens. Útil para fijar
-decisiones, rutas, comandos o restricciones que el resumen podría perder.
+The summarizer is the session model; you can pick another one with `summarizer`.
 
-### `/use-context <nombre> [<nombre>…]`
+### `/add-context <name> <text…>`
 
-Inyecta el contexto como *instruction entry* de la sesión: resumen consolidado + últimas notas,
-recortado al presupuesto de bytes configurado. A partir de ahí el modelo lo ve en cada turno de esa
-sesión (y solo de esa). `/unuse-context` lo retira.
+Adds a verbatim note. No model call, so it costs no tokens. Handy for pinning decisions, paths,
+commands, or constraints that a summary might lose.
+
+### `/use-context <name> [<name>…]`
+
+Injects the context as a session *instruction entry*: consolidated summary plus the latest notes,
+trimmed to the configured byte budget. From then on the model sees it on every turn of that session
+(and only that one). `/unuse-context` removes it.
 
 ### `/contexts`
 
 ```
-/contexts                      lista los contextos y su tamaño aproximado
-/contexts <nombre>             muestra el contenido que se inyectaría
-/contexts <nombre> --history   añade las entradas crudas (auditoría)
-/contexts describe <nombre> <descripción>
-/contexts rm <nombre>          papelera (recuperable)
-/contexts --trash              lista la papelera
-/contexts restore <nombre>
-/contexts purge <nombre> --yes borrado definitivo
+/contexts                      lists contexts and their approximate size
+/contexts <name>               shows the content that would be injected
+/contexts <name> --history     also shows the raw entries (audit)
+/contexts describe <name> <description>
+/contexts rm <name>            trash (recoverable)
+/contexts --trash              lists the trash
+/contexts restore <name>
+/contexts purge <name> --yes   permanent deletion
 ```
 
-## Presupuesto de tokens
+## Token budget
 
-La inyección fija es pequeña a propósito:
+The fixed injection is small on purpose:
 
-- **Índice** (`global.contexts.index`): nombres y descripciones, ~1 KB por defecto (≈250 tokens).
-  Se refresca solo cuando cambia el catálogo.
-- **Contexto adjunto**: `state.maxBytes`, 6 KB por defecto (≈1.5k tokens), incluyendo resumen y
-  notas. Las notas se recortan primero; el resumen tiene reserva propia.
-- **Herramienta `global_contexts_read`**: 4 líneas de descripción. Solo se paga cuando el modelo la
-  usa, y devuelve como mucho `state.maxBytes × 4`.
+- **Index** (`global.contexts.index`): names and descriptions, ~1 KB by default (≈250 tokens).
+  Refresh happens only when the catalog changes.
+- **Attached context**: `state.maxBytes`, 6 KB by default (≈1.5k tokens), including summary and
+  notes. Notes are trimmed first; the summary has its own reserve.
+- **`global_contexts_read` tool**: a 4-line description. You pay for it only when the model uses it,
+  and it returns at most `state.maxBytes × 4`.
 
-El resumen se guarda ya recortado a `summary.maxWords`; el historial completo queda en SQLite y no
-se inyecta nunca.
+The summary is stored already trimmed to `summary.maxWords`; the full history stays in SQLite and is
+never injected.
 
-## Configuración
+## Configuration
 
-Todas las opciones son opcionales.
+Every option is optional.
 
 ```json
 {
   "plugins": [
     {
-      "package": "/ruta/al/plugin",
+      "package": "opencode-global-contexts@latest",
       "options": {
         "database": "~/.local/share/opencode/global-contexts/contexts.db",
         "summarizer": { "providerID": "omniroute", "modelID": "gemini/gemini-3.8-flash" },
         "summary": {
-          "language": "es",
+          "language": "en",
           "maxWords": 400,
           "maxTranscriptChars": 32000,
           "includeTools": false,
-          "instructions": "Instrucciones propias. Placeholders: {language}, {maxWords}"
+          "instructions": "Custom instructions. Placeholders: {language}, {maxWords}"
         },
         "state": {
           "mode": "rolling",
@@ -122,68 +129,97 @@ Todas las opciones son opcionales.
 }
 ```
 
-| Opción | Por defecto | Efecto |
+| Option | Default | Effect |
 | --- | --- | --- |
-| `database` | `$XDG_DATA_HOME/opencode/global-contexts/contexts.db` | Ruta del SQLite. También `OPENCODE_GLOBAL_CONTEXTS_DB`. |
-| `summarizer` | modelo de la sesión | Modelo usado por `/add-context <nombre>`. |
-| `summary.language` | `es` | Idioma del resumen. |
-| `summary.maxWords` | `400` | Tope de palabras del resumen guardado. |
-| `summary.maxTranscriptChars` | `32000` | Recorte del transcript enviado al modelo. |
-| `summary.includeTools` | `false` | Incluye resúmenes de llamadas a herramientas. |
-| `summary.instructions` | prompt interno | Sustituye el prompt del resumidor. |
-| `state.mode` | `rolling` | `rolling` consolida; `append` acumula resúmenes independientes. |
-| `state.maxBytes` | `6144` | Presupuesto del contexto inyectado. |
-| `state.maxNoteBytes` | `2048` | Presupuesto de la sección de notas. |
-| `state.maxNoteCharsPerItem` | `4000` | Límite por nota literal. |
-| `index.enabled` | `true` | Publica el índice compacto en cada sesión. |
-| `index.maxBytes` | `1024` | Presupuesto del índice. |
-| `index.maxEntries` | `12` | Nombres listados en el índice. |
-| `tools.enabled` | `true` | Registra `global_contexts_read`. |
-| `history.keep` | `50` | Resúmenes históricos conservados por contexto. |
-| `notify.previewChars` | `300` | Caracteres de la vista previa en el TUI. |
+| `database` | `$XDG_DATA_HOME/opencode/global-contexts/contexts.db` | SQLite path. Also `OPENCODE_GLOBAL_CONTEXTS_DB`. |
+| `summarizer` | session model | Model used by `/add-context <name>`. |
+| `summary.language` | `es` | Language of the generated summary. |
+| `summary.maxWords` | `400` | Word cap for the stored summary. |
+| `summary.maxTranscriptChars` | `32000` | Trimming of the transcript sent to the model. |
+| `summary.includeTools` | `false` | Includes tool-call summaries. |
+| `summary.instructions` | built-in prompt | Replaces the summarizer prompt. |
+| `state.mode` | `rolling` | `rolling` consolidates; `append` accumulates independent summaries. |
+| `state.maxBytes` | `6144` | Budget of the injected context. |
+| `state.maxNoteBytes` | `2048` | Budget of the notes section. |
+| `state.maxNoteCharsPerItem` | `4000` | Limit per verbatim note. |
+| `index.enabled` | `true` | Publishes the compact index in every session. |
+| `index.maxBytes` | `1024` | Index budget. |
+| `index.maxEntries` | `12` | Names listed in the index. |
+| `tools.enabled` | `true` | Registers `global_contexts_read`. |
+| `history.keep` | `50` | Historical summaries kept per context. |
+| `notify.previewChars` | `300` | Preview characters shown in the TUI. |
 
-## Cómo funciona
+> Command output, notifications, and the built-in summarizer prompt are currently written in
+> Spanish, and `summary.language` defaults to `es`. Set `summary.language` to `en` (or your own
+> language) if you want English summaries.
 
-- **SQLite** (`bun:sqlite`, WAL) con `contexts`, `items`, `summary_cursors` y `meta`. Los resúmenes
-  viven en `contexts.summary` (lo consolidado); cada ejecución queda auditada en `items`.
-- **Cursor por sesión**: `/add-context` resume el delta desde el último mensaje ya incorporado, así
-  que repetirlo no duplica trabajo ni gasta tokens de más.
-- **Sincronización perezosa**: un hook de prompt compara un único entero (`data_version`). Si no
-  cambió nada, no hay RPC ni escritura de entradas.
-- **Feedback** con `session.synthetic({ resume: false })`: visible en el TUI, no despierta al modelo
-  ni abre un turno.
-- **Borrado suave** por defecto: `rm` marca `deleted_at`, `purge` borra en cascada.
-- **Búsqueda** con FTS5 cuando está disponible, con `LIKE` como respaldo.
+## How it works
 
-## Desarrollo
+- **SQLite** (`bun:sqlite`, WAL) with `contexts`, `items`, `summary_cursors`, and `meta`. Summaries
+  live in `contexts.summary` (the consolidated state); every run is audited in `items`.
+- **Per-session cursor**: `/add-context` summarizes the delta since the last incorporated message,
+  so repeating it neither duplicates work nor burns extra tokens.
+- **Lazy sync**: a prompt hook compares a single integer (`data_version`). If nothing changed there
+  is no RPC and no entry write.
+- **Feedback** via `session.synthetic({ resume: false })`: visible in the TUI, does not wake the
+  model or open a turn.
+- **Soft delete** by default: `rm` sets `deleted_at`, `purge` deletes in cascade.
+- **Search** through FTS5 when available, with `LIKE` as fallback.
+
+## Development
 
 ```bash
+pnpm install       # dev deps (bun, typescript, @types/bun)
 pnpm test          # bun test
 pnpm run check     # tsc --noEmit
 pnpm test:watch
 ```
 
-`pnpm-workspace.yaml` autoriza el script de instalación del paquete `bun` (`allowBuilds`), que es
-quien aporta el runtime usado por los tests. Si pnpm se queja de builds ignorados, ejecuta
-`pnpm approve-builds`.
+To try the local checkout, point the global config (`~/.config/opencode/opencode.json`) at the
+package directory:
 
-Estructura:
+```json
+{
+  "plugins": [{ "package": "/absolute/path/to/plugin", "options": {} }]
+}
+```
+
+To validate the package the way a user receives it, inspect the tarball first:
+
+```bash
+npm pack --dry-run
+```
+
+`opencode plugin add` does not accept tarballs, so for the real test publish a prerelease and
+install it by tag:
+
+```bash
+pnpm publish --tag next
+opencode plugin add opencode-global-contexts@next
+```
+
+`pnpm publish` runs `prepublishOnly` (`check` + tests) before uploading.
+
+`pnpm-workspace.yaml` allows the install script of the `bun` package (`allowBuilds`), which provides
+the runtime used by the tests. If pnpm reports ignored builds, run `pnpm approve-builds`.
+
+Layout:
 
 ```
-src/index.ts       entrada del plugin (id + setup)
-src/config.ts      opciones y valores por defecto
-src/db.ts          esquema y acceso a SQLite
-src/transcript.ts  extracción del delta de conversación
-src/summary.ts     prompt y limpieza del resumen
-src/render.ts      render con presupuesto de bytes
-src/sync.ts        instruction entries por sesión
+src/index.ts       plugin entry (id + setup)
+src/config.ts      options and defaults
+src/db.ts          SQLite schema and access
+src/transcript.ts  conversation delta extraction
+src/summary.ts     summarizer prompt and cleanup
+src/render.ts      byte-budgeted rendering
+src/sync.ts        per-session instruction entries
 src/commands.ts    /add-context, /contexts, /use-context, /unuse-context
 src/tool.ts        global_contexts_read
 ```
 
-## Limitaciones
+## Limitations
 
-- Las instruction entries de OpenCode admiten hasta 256 KB, pero el plugin no pasa de
-  `state.maxBytes` por contexto para no inflar el prompt.
-- No hay transferencia masiva: cada contexto se adjunta explícitamente con `/use-context`.
-- `bun:sqlite` requiere el runtime de Bun que usa OpenCode; no funciona en un Node plano.
+- OpenCode instruction entries accept up to 256 KB, but the plugin never exceeds `state.maxBytes`
+  per context so the prompt does not inflate.
+- There is no bulk transfer: every context is attached explicitly with `/use-context`.
+- `bun:sqlite` needs the Bun runtime that OpenCode uses; it does not work on plain Node.
