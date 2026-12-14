@@ -1,0 +1,42 @@
+{
+  "name": "opencode-global-contexts",
+  "version": "0.1.0",
+  "description": "Contextos globales persistentes para OpenCode: resúmenes de sesión y notas reutilizables, con SQLite local y bajo consumo de tokens",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "bun test",
+    "test:watch": "bun test --watch"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "context",
+    "memory",
+    "sqlite"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@opencode/plugin": "2.4.3"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "bun": "^1.4.5",
+    "typescript": "^5.9.3"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.29.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.29.0"
+}
