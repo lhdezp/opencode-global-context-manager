@@ -15,8 +15,7 @@
   "scripts": {
     "check": "tsc --noEmit",
     "test": "bun test",
-    "test:watch": "bun test --watch",
-    "prepublishOnly": "pnpm run check && pnpm test"
+    "test:watch": "bun test --watch"
   },
   "keywords": [
     "opencode",

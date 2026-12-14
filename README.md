@@ -194,11 +194,12 @@ npm pack --dry-run
 install it by tag:
 
 ```bash
-pnpm publish --tag next
+npm publish --tag next
 opencode plugin add opencode-global-contexts@next
 ```
 
-`pnpm publish` runs `prepublishOnly` (`check` + tests) before uploading.
+`npm publish` uploads the tarball as-is and runs no checks, so run `pnpm run check` and `pnpm test`
+before publishing whenever the dev dependencies are installed.
 
 `pnpm-workspace.yaml` allows the install script of the `bun` package (`allowBuilds`), which provides
 the runtime used by the tests. If pnpm reports ignored builds, run `pnpm approve-builds`.
