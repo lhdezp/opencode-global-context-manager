@@ -123,8 +123,9 @@ async function addLiteral(
   await deps.sync.sync(ctx, sessionID, { force: true })
 
   const state = deps.store.getById(context.id)
+  const stateTokens = state ? approxTokens(state.summary) : 0
   await notify(ctx, sessionID, {
-    description: `Nota añadida a «${name}» (#${itemId}, ${plural(chars, "carácter", "caracteres")}${state ? `, ${approxTokens(state.summary)} tok de resumen` : ""}).`,
+    description: `Nota añadida a «${name}» (#${itemId}, ${plural(chars, "carácter", "caracteres")}${stateTokens > 0 ? `, ${stateTokens} tok de resumen` : ""}).`,
     text: `El usuario añadió una nota al contexto global «${name}» (#${itemId}).`,
     preview: text,
     previewChars: deps.config.notify.previewChars,
