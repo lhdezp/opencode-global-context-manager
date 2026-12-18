@@ -1,6 +1,6 @@
 {
   "name": "opencode-global-contexts",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Contextos globales persistentes para OpenCode: resúmenes de sesión y notas reutilizables, con SQLite local y bajo consumo de tokens",
   "type": "module",
   "exports": {
