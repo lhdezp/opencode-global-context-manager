@@ -48,6 +48,30 @@ export interface ItemMeta {
   messageCount?: number
 }
 
+function validateMeta(meta: ItemMeta): void {
+  if (meta.sessionId !== undefined && typeof meta.sessionId !== "string") {
+    throw new Error("meta.sessionId must be a string")
+  }
+  if (meta.directory !== undefined && typeof meta.directory !== "string") {
+    throw new Error("meta.directory must be a string")
+  }
+  if (meta.project !== undefined && typeof meta.project !== "string") {
+    throw new Error("meta.project must be a string")
+  }
+  if (meta.model !== undefined && typeof meta.model !== "string") {
+    throw new Error("meta.model must be a string")
+  }
+  if (meta.firstMessageId !== undefined && typeof meta.firstMessageId !== "string") {
+    throw new Error("meta.firstMessageId must be a string")
+  }
+  if (meta.lastMessageId !== undefined && typeof meta.lastMessageId !== "string") {
+    throw new Error("meta.lastMessageId must be a string")
+  }
+  if (meta.messageCount !== undefined && (typeof meta.messageCount !== "number" || !Number.isFinite(meta.messageCount))) {
+    throw new Error("meta.messageCount must be a finite number")
+  }
+}
+
 export interface RecordSummaryInput {
   contextId: number
   generated: string
@@ -346,6 +370,10 @@ export class Store {
   }
 
   recordSummary(input: RecordSummaryInput): RecordSummaryResult {
+    if (typeof input.generated !== "string" || input.generated.trim().length === 0) {
+      throw new Error("El resumen generado no puede estar vacío")
+    }
+    validateMeta(input.meta)
     const tx = this.db.transaction(() => {
       const context = this.getById(input.contextId)
       if (!context) throw new Error("El contexto no existe")
@@ -377,6 +405,10 @@ export class Store {
   }
 
   addNote(input: { contextId: number; text: string; meta: ItemMeta }): number {
+    if (typeof input.text !== "string" || input.text.trim().length === 0) {
+      throw new Error("El texto de la nota no puede estar vacío")
+    }
+    validateMeta(input.meta)
     const tx = this.db.transaction(() => {
       const now = Date.now()
       const id = this.insertItem(input.contextId, "note", input.text, input.meta, now)
@@ -388,6 +420,10 @@ export class Store {
   }
 
   private insertItem(contextId: number, kind: ItemKind, content: string, meta: ItemMeta, now: number): number {
+    if (typeof content !== "string" || content.length === 0) {
+      throw new Error("El contenido del ítem no puede estar vacío")
+    }
+    validateMeta(meta)
     const result = this.db
       .query(
         `INSERT INTO items(
@@ -450,6 +486,8 @@ export class Store {
   // --- search -------------------------------------------------------------
 
   search(contextId: number, query: string, limit = 5): ItemRecord[] {
+    if (typeof query !== "string" || query.trim().length === 0) return []
+
     const terms = query
       .split(/\s+/)
       .map((term) => term.replace(/["*:^()\-]/g, "").trim())
@@ -473,7 +511,8 @@ export class Store {
       }
     }
 
-    const pattern = `%${query.replace(/[\\%_]/g, (char) => `\\${char}`)}%`
+    const sanitized = query.replace(/[\\%_]/g, (char) => `\\${char}`)
+    const pattern = `%${sanitized}%`
     return this.db
       .query(
         `SELECT ${ITEM_COLUMNS} FROM items
