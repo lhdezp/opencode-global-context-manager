@@ -38,6 +38,7 @@ coverage/
 *.swp
 *.swo
 *~
+.atl
 
 # Sistema operativo
 .DS_Store
