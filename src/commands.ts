@@ -105,30 +105,32 @@ async function addLiteral(
   name: string,
   text: string,
 ): Promise<void> {
-  const chars = [...text].length
-  if (chars > deps.config.state.maxNoteCharsPerItem) {
+  const bytes = new TextEncoder().encode(text).length
+  if (bytes > deps.config.state.maxNoteCharsPerItem) {
     await notify(ctx, sessionID, {
-      description: `La nota tiene ${chars} caracteres; el límite por nota es ${deps.config.state.maxNoteCharsPerItem}. Divídela en varias invocaciones o sube state.maxNoteCharsPerItem.`,
+      description: `La nota tiene ${bytes} bytes; el límite por nota es ${deps.config.state.maxNoteCharsPerItem} bytes. Divídela en varias invocaciones o sube state.maxNoteCharsPerItem.`,
       text: "Nota demasiado larga para el contexto global.",
     })
     return
   }
 
-  const { context } = deps.store.ensure(name, deps.config.state.mode)
-  const itemId = deps.store.addNote({
-    contextId: context.id,
-    text,
-    meta: sessionMeta(ctx, sessionID),
-  })
-  await deps.sync.sync(ctx, sessionID, { force: true })
+  await deps.mutex.run(name, async () => {
+    const { context } = deps.store.ensure(name, deps.config.state.mode)
+    const itemId = deps.store.addNote({
+      contextId: context.id,
+      text,
+      meta: sessionMeta(ctx, sessionID),
+    })
+    await deps.sync.sync(ctx, sessionID, { force: true })
 
-  const state = deps.store.getById(context.id)
-  const stateTokens = state ? approxTokens(state.summary) : 0
-  await notify(ctx, sessionID, {
-    description: `Nota añadida a «${name}» (#${itemId}, ${plural(chars, "carácter", "caracteres")}${stateTokens > 0 ? `, ${stateTokens} tok de resumen` : ""}).`,
-    text: `El usuario añadió una nota al contexto global «${name}» (#${itemId}).`,
-    preview: text,
-    previewChars: deps.config.notify.previewChars,
+    const state = deps.store.getById(context.id)
+    const stateTokens = state ? approxTokens(state.summary) : 0
+    await notify(ctx, sessionID, {
+      description: `Nota añadida a «${name}» (#${itemId}, ${plural(bytes, "byte", "bytes")}${stateTokens > 0 ? `, ${stateTokens} tok de resumen` : ""}).`,
+      text: `El usuario añadió una nota al contexto global «${name}» (#${itemId}).`,
+      preview: text,
+      previewChars: deps.config.notify.previewChars,
+    })
   })
 }
 
