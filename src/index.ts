@@ -7,6 +7,8 @@ import { errorText } from "./feedback"
 import { KeyedMutex } from "./mutex"
 import { SessionSync } from "./sync"
 import { registerTool } from "./tool"
+
+export default {
   id: "global-contexts",
 
   async setup(ctx) {
