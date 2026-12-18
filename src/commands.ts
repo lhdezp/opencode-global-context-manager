@@ -184,7 +184,6 @@ async function addSummary(ctx: Plugin.Context, deps: CommandDeps, sessionID: str
     const firstMessageId = slice.messages[0]?.id
 
     if (context.mode === "rolling" && previous.trim() && sameSummary(generated, previous)) {
-      if (lastMessageId) deps.store.setCursor(sessionID, context.id, lastMessageId)
       await notify(ctx, sessionID, {
         description: `«${name}» sin cambios: el resumen generado es idéntico al actual.`,
         text: `El contexto global «${name}» no cambió.`,
