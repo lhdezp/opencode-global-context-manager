@@ -7,8 +7,6 @@ import { errorText } from "./feedback"
 import { KeyedMutex } from "./mutex"
 import { SessionSync } from "./sync"
 import { registerTool } from "./tool"
-
-export default {
   id: "global-contexts",
 
   async setup(ctx) {
@@ -47,9 +45,9 @@ export default {
     }
 
     console.log(
-      `[global-contexts] listo · db=${config.database} · index=${config.index.enabled ? "on" : "off"} · tools=${
-        config.tools.enabled ? "on" : "off"
-      }`,
+      `[global-contexts] listo · db=${config.database} · index=${config.index.enabled ? "on" : "off"} · fts=${
+        store.hasFts ? "on" : "off"
+      } · tools=${config.tools.enabled ? "on" : "off"}`,
     )
 
     return () => {
