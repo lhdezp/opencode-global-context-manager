@@ -128,17 +128,22 @@ export function loadConfig(options: Record<string, unknown> | undefined): Loaded
     warnings.push(`state.mode inválido: ${String(stateInput.mode)}; se usa "${defaults.state.mode}"`)
   }
   const maxBytes = clampNumber(stateInput.maxBytes, 1_024, 200_000, defaults.state.maxBytes, "state.maxBytes", warnings)
+  const maxNoteBytesInput = stateInput.maxNoteBytes ?? defaults.state.maxNoteBytes
+  const maxNoteBytes = clampNumber(
+    maxNoteBytesInput,
+    0,
+    maxBytes,
+    Math.min(defaults.state.maxNoteBytes, maxBytes),
+    "state.maxNoteBytes",
+    warnings,
+  )
+  if (maxNoteBytesInput !== undefined && maxNoteBytesInput > maxBytes) {
+    warnings.push(`state.maxNoteBytes (${maxNoteBytesInput}) exceeds state.maxBytes (${maxBytes}); clamped to ${maxNoteBytes}`)
+  }
   const state: StateConfig = {
     mode,
     maxBytes,
-    maxNoteBytes: clampNumber(
-      stateInput.maxNoteBytes,
-      0,
-      100_000,
-      Math.min(defaults.state.maxNoteBytes, maxBytes),
-      "state.maxNoteBytes",
-      warnings,
-    ),
+    maxNoteBytes,
     maxNoteCharsPerItem: clampNumber(
       stateInput.maxNoteCharsPerItem,
       100,
